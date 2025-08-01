@@ -1,0 +1,1095 @@
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>贷款计算器与总结信息</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+
+    <!-- Tailwind 配置 -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#1677ff',
+                        secondary: '#36cbcb',
+                        neutral: '#f5f5f5',
+                        dark: '#333333',
+                        light: '#f9f9f9',
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                    },
+                }
+            }
+        }
+    </script>
+
+    <style type="text/tailwindcss">
+        @layer utilities {
+            .content-auto {
+                content-visibility: auto;
+            }
+            .slider-thumb {
+                @apply appearance-none w-5 h-5 rounded-full bg-primary cursor-pointer shadow-md;
+            }
+            .slider-track {
+                @apply h-2 rounded-full bg-gray-200;
+            }
+            .range-track {
+                @apply absolute h-2 bg-primary rounded-full;
+            }
+            .card-shadow {
+                @apply shadow-md hover:shadow-lg transition-shadow duration-300;
+            }
+            .input-focus {
+                @apply focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none;
+            }
+            .summary-grid {
+                @apply grid grid-cols-3 gap-3;
+            }
+            .summary-item {
+                @apply bg-gray-50 p-3 rounded-lg border border-gray-100;
+            }
+            .summary-label {
+                @apply text-xs text-gray-500 mb-1;
+            }
+            .summary-value {
+                @apply text-sm font-medium;
+            }
+        }
+    </style>
+
+    <style>
+        /* 双滑块样式 */
+        .range-container {
+            position: relative;
+            width: 100%;
+            margin: 1.2rem 0;
+            height: 8px;
+        }
+
+        .dual-range {
+            -webkit-appearance: none;
+            width: 100%;
+            height: 100%;
+            position: absolute;
+            top: 0;
+            left: 0;
+            background: transparent;
+            outline: none;
+            margin: 0;
+            padding: 0;
+        }
+
+        .dual-range::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 26px; /* 增大滑块尺寸便于触摸操作 */
+            height: 26px;
+            border-radius: 50%;
+            background: #1677ff;
+            cursor: pointer;
+            position: relative;
+            z-index: 3;
+            box-shadow: 0 0 3px rgba(0, 0, 0, 0.3);
+        }
+
+        .dual-range::-moz-range-thumb {
+            width: 26px;
+            height: 26px;
+            border-radius: 50%;
+            background: #1677ff;
+            cursor: pointer;
+            position: relative;
+            z-index: 3;
+            border: none;
+            box-shadow: 0 0 3px rgba(0, 0, 0, 0.3);
+        }
+
+        .range-background {
+            position: absolute;
+            height: 8px;
+            width: 100%;
+            background: #e0e0e0;
+            border-radius: 4px;
+            top: 0;
+            left: 0;
+            z-index: 1;
+            pointer-events: none;
+        }
+
+        .range-progress {
+            position: absolute;
+            height: 8px;
+            background: #1677ff;
+            border-radius: 4px;
+            top: 0;
+            z-index: 2;
+            pointer-events: none;
+        }
+
+        /* 列表样式优化 */
+        .sources-list {
+            max-height: 220px;
+            overflow-y: auto;
+        }
+
+        .source-item {
+            transition: all 0.2s ease;
+        }
+
+        .source-item:hover {
+            background-color: #f0f7ff;
+        }
+
+        /* 列表表头样式 */
+        .sources-header {
+            font-weight: 600;
+            color: #666;
+            border-bottom: 2px solid #eee;
+        }
+
+        /* 资金来源列表布局控制 - 调整为1:2:2:2:1的比例 */
+        .sources-header, .source-item {
+            display: grid;
+            grid-template-columns: 1fr 2fr 2fr 2fr 1fr;
+            align-items: center;
+        }
+
+        /* iPhone 12 响应式调整 (390px宽度) */
+        @media (max-width: 390px) {
+            /* 基础间距调整 */
+            main {
+                padding: 0.5rem !important;
+            }
+            
+            section {
+                padding: 0.85rem !important;
+                margin-bottom: 0.75rem !important;
+                border-radius: 0.75rem !important;
+            }
+            
+            /* 标题大小和间距 */
+            h1 {
+                font-size: 1.25rem !important;
+            }
+            
+            h2 {
+                font-size: 1rem !important;
+                margin-bottom: 0.75rem !important;
+            }
+            
+            h3 {
+                font-size: 0.9rem !important;
+                margin-bottom: 0.5rem !important;
+            }
+            
+            /* 表单元素 */
+            label {
+                font-size: 0.85rem !important;
+                margin-bottom: 0.35rem !important;
+            }
+            
+            input[type="number"], select {
+                padding: 0.65rem !important;
+                font-size: 0.9rem !important;
+            }
+            
+            /* 按钮样式 */
+            button {
+                padding: 0.65rem !important;
+                font-size: 0.85rem !important;
+            }
+            
+            .term-btn {
+                padding: 0.45rem 0.75rem !important;
+                margin: 0 0.25rem 0.35rem !important;
+                font-size: 0.8rem !important;
+            }
+            
+            /* 双列布局改为单列 */
+            .flex.space-x-4, .flex.space-x-3 {
+                flex-direction: column;
+                gap: 0.75rem !important;
+            }
+            
+            /* 列表项显示优化 - 保持1:2:2:2:1的比例 */
+            .sources-header, .source-item {
+                font-size: 0.75rem !important;
+                grid-template-columns: 1fr 2fr 2fr 2fr 1fr;
+            }
+            
+            .sources-header span, .source-item span {
+                padding: 0.25rem !important;
+            }
+            
+            /* 总结表格 */
+            #repaymentSchedule {
+                max-height: 200px !important;
+            }
+            
+            table {
+                font-size: 0.75rem !important;
+            }
+            
+            th, td {
+                padding: 0.45rem 0.25rem !important;
+            }
+            
+            /* 九宫格在小屏幕改为2列布局 */
+            .summary-grid {
+                grid-template-columns: 1fr 1fr !important;
+                gap: 0.5rem !important;
+            }
+            
+            .summary-item {
+                padding: 0.75rem !important;
+            }
+            
+            /* 结果显示区域 */
+            #totalPayment, #totalInterest, #monthlyPayment,
+            #downPaymentTotal, #paymentDifference {
+                padding: 0.65rem !important;
+                font-size: 0.9rem !important;
+            }
+            
+            /* 底部摘要信息 */
+            .pt-3.border-t {
+                padding-top: 0.75rem !important;
+            }
+            
+            .flex.justify-between.py-2 {
+                padding: 0.45rem 0 !important;
+            }
+            
+            /* 调整租金范围显示 */
+            .range-container {
+                margin: 1rem 0 !important;
+            }
+            
+            /* 调整添加按钮区域 */
+            .flex.space-x-3.pt-2 {
+                gap: 0.6rem !important;
+            }
+            
+            /* 调整贷款年限按钮区域 */
+            .flex.flex-wrap.gap-2 {
+                gap: 0.6rem !important;
+            }
+
+            /* 优化滑块触摸区域 */
+            .dual-range::-webkit-slider-thumb {
+                width: 28px;
+                height: 28px;
+            }
+            
+            .dual-range::-moz-range-thumb {
+                width: 28px;
+                height: 28px;
+            }
+
+            /* 优化删除按钮点击区域 */
+            .remove-source {
+                padding: 4px;
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+            }
+        }
+    </style>
+</head>
+
+<body class="bg-gray-50 font-sans text-dark">
+    <!-- 顶部导航 -->
+    <header class="bg-primary text-white py-3 px-4 shadow-md sticky top-0 z-10">
+        <div class="flex justify-between items-center">
+            <h1 class="text-xl font-bold">贷款计算器</h1>
+            <button id="resetBtn" class="text-white hover:text-gray-200 transition-colors">
+                <i class="fa fa-refresh mr-1"></i>重置
+            </button>
+        </div>
+    </header>
+
+    <main class="container mx-auto px-4 py-4 max-w-2xl">
+        <!-- ① 基本信息模块 -->
+        <section class="bg-white rounded-xl p-5 mb-5 card-shadow">
+            <h2 class="text-lg font-semibold mb-4 flex items-center">
+                <i class="fa fa-home text-primary mr-2"></i>基本信息
+            </h2>
+
+            <div class="space-y-4">
+                <!-- 房屋总价和面积放在同一行，平均分布 -->
+                <div class="flex space-x-4">
+                    <div class="flex-1">
+                        <label class="block text-sm text-gray-600 mb-1">房屋总价（万元）</label>
+                        <input type="number" id="houseTotalPrice" step="0.01" min="0"
+                            class="w-full px-3 py-2 border border-gray-300 rounded-lg input-focus"
+                            placeholder="请输入房屋总价">
+                    </div>
+                    <div class="flex-1">
+                        <label class="block text-sm text-gray-600 mb-1">面积（m²）</label>
+                        <input type="number" id="houseArea" step="0.01" min="0"
+                            class="w-full px-3 py-2 border border-gray-300 rounded-lg input-focus"
+                            placeholder="请输入房屋面积">
+                    </div>
+                </div>
+
+                <div class="pt-2">
+                    <label class="block text-sm text-gray-600 mb-1">单价（元/m²）</label>
+                    <div id="unitPrice"
+                        class="w-full px-3 py-2 bg-gray-50 border border-gray-300 rounded-lg text-gray-800">
+                        请输入房屋总价和面积
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ② 租售比模块 -->
+        <section class="bg-white rounded-xl p-5 mb-5 card-shadow">
+            <h2 class="text-lg font-semibold mb-4 flex items-center">
+                <i class="fa fa-exchange text-primary mr-2"></i>租售比
+            </h2>
+
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-sm text-gray-600 mb-2">月租金范围：<span id="rentRangeText">1500 -
+                            2000</span></label>
+
+                    <div class="range-container">
+                        <div class="range-background"></div>
+                        <div class="range-progress" id="rangeProgress"></div>
+                        <input type="range" id="rentMin" min="500" max="3000" step="100" value="1500"
+                            class="dual-range">
+                        <input type="range" id="rentMax" min="500" max="3000" step="100" value="2000"
+                            class="dual-range">
+                    </div>
+
+                    <div class="flex justify-between mt-1 text-xs text-gray-500">
+                        <span>500</span>
+                        <span>3000</span>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-sm text-gray-600 mb-1">租售比范围</label>
+                    <div id="rentRatio"
+                        class="w-full px-3 py-2 bg-gray-50 border border-gray-300 rounded-lg text-gray-800">
+                        请输入房屋总价计算
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ③ 贷款信息模块 -->
+        <section class="bg-white rounded-xl p-5 mb-5 card-shadow">
+            <h2 class="text-lg font-semibold mb-4 flex items-center">
+                <i class="fa fa-calculator text-primary mr-2"></i>贷款信息
+            </h2>
+
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-sm text-gray-600 mb-1">贷款金额（万元）</label>
+                    <input type="number" id="loanAmount" step="0.01" min="0"
+                        class="w-full px-3 py-2 border border-gray-300 rounded-lg input-focus" placeholder="请输入贷款金额">
+                </div>
+
+                <div>
+                    <label class="block text-sm text-gray-600 mb-2">贷款类型</label>
+                    <div class="flex space-x-4">
+                        <label class="inline-flex items-center">
+                            <input type="radio" name="loanType" value="equal-principal-interest" checked=""
+                                class="text-primary focus:ring-primary">
+                            <span class="ml-2">等额本息</span>
+                        </label>
+                        <label class="inline-flex items-center">
+                            <input type="radio" name="loanType" value="equal-principal"
+                                class="text-primary focus:ring-primary">
+                            <span class="ml-2">等额本金</span>
+                        </label>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-sm text-gray-600 mb-1">贷款年限</label>
+                    <div class="flex flex-col space-y-2">
+                        <input type="number" id="loanTerm" min="1" max="40" value="20"
+                            class="w-full px-3 py-2 border border-gray-300 rounded-lg input-focus">
+                        <div class="flex flex-wrap gap-2">
+                            <button
+                                class="term-btn px-3 py-1 bg-gray-100 rounded text-sm hover:bg-primary hover:text-white transition-colors"
+                                data-term="10">10年</button>
+                            <button
+                                class="term-btn px-3 py-1 bg-gray-100 rounded text-sm hover:bg-primary hover:text-white transition-colors"
+                                data-term="15">15年</button>
+                            <button
+                                class="term-btn px-3 py-1 bg-gray-100 rounded text-sm hover:bg-primary hover:text-white transition-colors"
+                                data-term="20">20年</button>
+                            <button
+                                class="term-btn px-3 py-1 bg-gray-100 rounded text-sm hover:bg-primary hover:text-white transition-colors"
+                                data-term="25">25年</button>
+                            <button
+                                class="term-btn px-3 py-1 bg-gray-100 rounded text-sm hover:bg-primary hover:text-white transition-colors"
+                                data-term="30">30年</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-sm text-gray-600 mb-2">贷款利率：<span id="interestRateText">2.6</span>%</label>
+                    <input type="range" id="interestRate" min="1" max="50" step="1" value="26"
+                        class="slider-track w-full accent-primary">
+                </div>
+
+                <!-- 调整顺序和布局占比：总利息(2) → 还款总额(2) → 月供金额(1) -->
+                <div class="pt-2 border-t border-gray-100">
+                    <div class="flex space-x-3">
+                        <div class="flex-2">
+                            <label class="block text-sm text-gray-600 mb-1">总利息（利息占比）</label>
+                            <div id="totalInterest"
+                                class="w-full px-3 py-2 bg-gray-50 border border-gray-300 rounded-lg text-gray-800">
+                                0.00 (0.00%)</div>
+                        </div>
+                        <div class="flex-2">
+                            <label class="block text-sm text-gray-600 mb-1">还款总额（万元）</label>
+                            <div id="totalPayment"
+                                class="w-full px-3 py-2 bg-gray-50 border border-gray-300 rounded-lg text-gray-800">
+                                0.00
+                            </div>
+                        </div>
+                        <div class="flex-1">
+                            <label class="block text-sm text-gray-600 mb-1">月供金额</label>
+                            <div id="monthlyPayment"
+                                class="w-full px-3 py-2 bg-gray-50 border border-gray-300 rounded-lg text-gray-800">
+                                0.00
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ④ 首付金额组成规划 - 列表形式 -->
+        <section class="bg-white rounded-xl p-5 mb-5 card-shadow">
+            <h2 class="text-lg font-semibold mb-4 flex items-center">
+                <i class="fa fa-money text-primary mr-2"></i>首付金额组成
+            </h2>
+
+            <div class="space-y-4">
+                <!-- 首付总额和差额放在同一行，平均分布 -->
+                <div class="flex space-x-4">
+                    <div class="flex-1">
+                        <label class="block text-sm text-gray-600 mb-1">首付总额（万元）</label>
+                        <div id="downPaymentTotal"
+                            class="w-full px-3 py-2 bg-gray-50 border border-gray-300 rounded-lg text-gray-800">
+                            0.00
+                        </div>
+                    </div>
+                    <div class="flex-1">
+                        <label class="block text-sm text-gray-600 mb-1">差额（万元）</label>
+                        <div id="paymentDifference"
+                            class="w-full px-3 py-2 bg-gray-50 border border-gray-300 rounded-lg text-gray-800">
+                            0.00
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 添加按钮 -->
+                <div class="flex space-x-3 pt-2">
+                    <button id="addNonBorrowed"
+                        class="flex-1 py-2 bg-primary text-white rounded-lg text-sm hover:bg-primary/90 transition-colors flex items-center justify-center">
+                        <i class="fa fa-plus mr-1"></i>添加非外借
+                    </button>
+                    <button id="addBorrowed"
+                        class="flex-1 py-2 bg-primary text-white rounded-lg text-sm hover:bg-primary/90 transition-colors flex items-center justify-center">
+                        <i class="fa fa-plus mr-1"></i>添加外借
+                    </button>
+                </div>
+
+                <!-- 列表区域 - 带表头的纯列表形式 -->
+                <div class="pt-3 border-t border-gray-100">
+                    <h3 class="font-medium mb-3 text-gray-700">资金来源列表</h3>
+
+                    <!-- 列表表头 -->
+                    <div class="sources-header mb-2 text-sm">
+                        <span class="px-2 py-1">类型</span>
+                        <span class="px-2 py-1">来源</span>
+                        <span class="px-2 py-1">金额（万元）</span>
+                        <span class="px-2 py-1">月还款</span>
+                        <span class="px-2 py-1 text-center">操作</span>
+                    </div>
+
+                    <!-- 列表内容 -->
+                    <div id="sourcesList" class="sources-list space-y-2">
+                        <!-- 初始空状态 -->
+                        <div class="text-center text-gray-500 py-6 text-sm empty-state">
+                            尚未添加资金来源，请点击上方按钮添加
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ⑤ 总结部分 -->
+        <section class="bg-white rounded-xl p-5 mb-5 card-shadow">
+            <h2 class="text-lg font-semibold mb-4 flex items-center">
+                <i class="fa fa-bar-chart text-primary mr-2"></i>总结
+            </h2>
+
+            <div class="space-y-4">
+                <!-- 九宫格关键信息 -->
+                <div class="summary-grid">
+                    <div class="summary-item">
+                        <div class="summary-label">房屋总价</div>
+                        <div id="summaryHousePrice" class="summary-value">0万元</div>
+                    </div>
+                    <div class="summary-item">
+                        <div class="summary-label">面积</div>
+                        <div id="summaryHouseArea" class="summary-value">0 m²</div>
+                    </div>
+                    <div class="summary-item">
+                        <div class="summary-label">单价</div>
+                        <div id="summaryUnitPrice" class="summary-value">0元/m²</div>
+                    </div>
+                    <div class="summary-item">
+                        <div class="summary-label">年租金收益</div>
+                        <div id="summaryAnnualRent" class="summary-value">0 - 0元</div>
+                    </div>
+                    <div class="summary-item">
+                        <div class="summary-label">租售比</div>
+                        <div id="summaryRentRatio" class="summary-value">0%</div>
+                    </div>
+                    <div class="summary-item">
+                        <div class="summary-label">贷款总额</div>
+                        <div id="summaryLoanAmount" class="summary-value">0万元</div>
+                    </div>
+                    <div class="summary-item">
+                        <div class="summary-label">首付总额</div>
+                        <div id="summaryDownPayment" class="summary-value">0万元</div>
+                    </div>
+                    <div class="summary-item">
+                        <div class="summary-label">贷款年限</div>
+                        <div id="summaryLoanTerm" class="summary-value">0年</div>
+                    </div>
+                    <div class="summary-item">
+                        <div class="summary-label">贷款利息总额</div>
+                        <div id="summaryTotalInterest" class="summary-value">0万元</div>
+                    </div>
+                </div>
+
+                <!-- 明细表 -->
+                <div id="repaymentSchedule" class="max-h-60 overflow-y-auto pr-1">
+                    <table class="min-w-full divide-y divide-gray-200 text-sm">
+                        <thead>
+                            <tr class="bg-gray-50 sticky top-0">
+                                <th class="px-2 py-2 text-left">还款项</th>
+                                <th class="px-2 py-2 text-right">总金额（万元）</th>
+                                <th class="px-2 py-2 text-right">月还款</th>
+                                <th class="px-2 py-2 text-right">还款月数</th>
+                                <th class="px-2 py-2 text-right">年份</th>
+                            </tr>
+                        </thead>
+                        <tbody id="borrowedItems" class="divide-y divide-gray-100">
+                            <tr>
+                                <td colspan="5" class="px-2 py-4 text-center text-gray-500">
+                                    请添加外借来源
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="pt-3 border-t border-gray-100">
+                    <div class="flex justify-between py-2">
+                        <span class="text-gray-600">贷款月供：</span>
+                        <span id="loanMonthlySummary" class="font-medium">0</span>
+                    </div>
+                    <div class="flex justify-between py-2">
+                        <span class="text-gray-600">外借月还款总和：</span>
+                        <span id="borrowedMonthlySummary" class="font-medium">0</span>
+                    </div>
+                    <div class="flex justify-between py-2 font-semibold text-primary">
+                        <span>月还款总额：</span>
+                        <span id="totalMonthlySummary" class="text-lg">0</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <footer class="bg-white py-3 px-4 text-center text-gray-500 text-sm border-t">
+        <p>贷款计算器 © 2023</p>
+    </footer>
+
+    <script>
+        // DOM 元素
+        const houseTotalPrice = document.getElementById('houseTotalPrice');
+        const houseArea = document.getElementById('houseArea');
+        const unitPrice = document.getElementById('unitPrice');
+        const rentMin = document.getElementById('rentMin');
+        const rentMax = document.getElementById('rentMax');
+        const rentRangeText = document.getElementById('rentRangeText');
+        const rentRatio = document.getElementById('rentRatio');
+        const rangeProgress = document.getElementById('rangeProgress');
+        const loanAmount = document.getElementById('loanAmount');
+        const loanTypeRadios = document.querySelectorAll('input[name="loanType"]');
+        const loanTerm = document.getElementById('loanTerm');
+        const termButtons = document.querySelectorAll('.term-btn');
+        const interestRate = document.getElementById('interestRate');
+        const interestRateText = document.getElementById('interestRateText');
+        const totalPayment = document.getElementById('totalPayment');
+        const totalInterest = document.getElementById('totalInterest');
+        const monthlyPayment = document.getElementById('monthlyPayment');
+        const downPaymentTotal = document.getElementById('downPaymentTotal');
+        const paymentDifference = document.getElementById('paymentDifference');
+        const sourcesList = document.getElementById('sourcesList');
+        const addNonBorrowed = document.getElementById('addNonBorrowed');
+        const addBorrowed = document.getElementById('addBorrowed');
+        const borrowedItems = document.getElementById('borrowedItems');
+        const loanMonthlySummary = document.getElementById('loanMonthlySummary');
+        const borrowedMonthlySummary = document.getElementById('borrowedMonthlySummary');
+        const totalMonthlySummary = document.getElementById('totalMonthlySummary');
+        const resetBtn = document.getElementById('resetBtn');
+        
+        // 总结部分的元素
+        const summaryHousePrice = document.getElementById('summaryHousePrice');
+        const summaryHouseArea = document.getElementById('summaryHouseArea');
+        const summaryUnitPrice = document.getElementById('summaryUnitPrice');
+        const summaryAnnualRent = document.getElementById('summaryAnnualRent');
+        const summaryRentRatio = document.getElementById('summaryRentRatio');
+        const summaryLoanAmount = document.getElementById('summaryLoanAmount');
+        const summaryDownPayment = document.getElementById('summaryDownPayment');
+        const summaryLoanTerm = document.getElementById('summaryLoanTerm');
+        const summaryTotalInterest = document.getElementById('summaryTotalInterest');
+
+        // 初始化
+        function init() {
+            updateRentRangeUI();
+            calculateAll();
+
+            // 添加事件监听器
+            houseTotalPrice.addEventListener('input', calculateAll);
+            houseArea.addEventListener('input', calculateAll);
+            rentMin.addEventListener('input', updateRentRangeUI);
+            rentMax.addEventListener('input', updateRentRangeUI);
+            loanAmount.addEventListener('input', calculateAll);
+            loanTypeRadios.forEach(radio => radio.addEventListener('change', calculateAll));
+            loanTerm.addEventListener('input', calculateAll);
+            interestRate.addEventListener('input', updateInterestRateText);
+            addNonBorrowed.addEventListener('click', () => addSource('nonBorrowed'));
+            addBorrowed.addEventListener('click', () => addSource('borrowed'));
+            resetBtn.addEventListener('click', resetAll);
+
+            // 贷款年限快捷按钮
+            termButtons.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    loanTerm.value = btn.dataset.term;
+                    calculateAll();
+                });
+            });
+
+            // 针对触摸设备优化输入框焦点行为
+            const inputs = document.querySelectorAll('input[type="number"]');
+            inputs.forEach(input => {
+                input.addEventListener('focus', () => {
+                    // 在小屏幕上点击输入框时不会自动放大页面
+                    document.body.style.overflow = 'hidden';
+                });
+                input.addEventListener('blur', () => {
+                    document.body.style.overflow = '';
+                });
+            });
+        }
+
+        // 添加资金来源（列表项）
+        function addSource(type) {
+            // 只在有初始提示文本时才清除
+            const emptyState = sourcesList.querySelector('.empty-state');
+            if (emptyState) {
+                sourcesList.removeChild(emptyState);
+            }
+
+            // 创建新的列表项
+            const sourceItem = document.createElement('div');
+            sourceItem.className = 'source-item p-2 border border-gray-100 rounded-lg bg-gray-50';
+            sourceItem.dataset.type = type;
+
+            let sourceHTML = `
+                <!-- 类型列 -->
+                <span class="px-2">
+                    <span class="text-sm font-medium ${type === 'nonBorrowed' ? 'text-green-600' : 'text-orange-600'}">
+                        ${type === 'nonBorrowed' ? '非外借' : '外借'}
+                    </span>
+                </span>
+                
+                <!-- 来源选择列 -->
+                <span class="px-2">
+                    <select class="source-type w-full px-2 py-1 border border-gray-300 rounded input-focus text-sm">
+            `;
+
+            // 根据类型添加不同的选项
+            if (type === 'nonBorrowed') {
+                sourceHTML += `
+                            <option value="savings">存款</option>
+                            <option value="parents">父母</option>
+                            <option value="fund">公积金</option>
+                            <option value="other">其他</option>
+                `;
+            } else {
+                sourceHTML += `
+                            <option value="relatives">亲戚</option>
+                            <option value="friends">朋友</option>
+                            <option value="other">其他</option>
+                `;
+            }
+
+            sourceHTML += `
+                        </select>
+                    </span>
+                    
+                    <!-- 金额列 -->
+                    <span class="px-2">
+                        <input type="number" step="0.01" min="0" 
+                            class="source-amount w-full px-2 py-1 border border-gray-300 rounded input-focus text-sm"
+                            placeholder="金额">
+                    </span>
+            `;
+
+            // 外借类型显示月还款列
+            if (type === 'borrowed') {
+                sourceHTML += `
+                    <span class="px-2">
+                        <input type="number" step="0.01" min="0" 
+                            class="source-monthly w-full px-2 py-1 border border-gray-300 rounded input-focus text-sm"
+                            placeholder="月还款">
+                    </span>
+                `;
+            } else {
+                // 非外借类型的月还款列留空
+                sourceHTML += `
+                    <span class="px-2 text-gray-400 text-sm">-</span>
+                `;
+            }
+
+            // 删除按钮列
+            sourceHTML += `
+                <span class="px-2 text-center">
+                    <button class="remove-source text-gray-400 hover:text-red-500 px-1">
+                        <i class="fa fa-trash"></i>
+                    </button>
+                </span>
+            `;
+
+            sourceItem.innerHTML = sourceHTML;
+            sourcesList.appendChild(sourceItem);
+
+            // 添加事件监听
+            const inputs = sourceItem.querySelectorAll('input');
+            inputs.forEach(input => {
+                input.addEventListener('input', calculateAll);
+            });
+
+            sourceItem.querySelector('.source-type').addEventListener('change', calculateAll);
+
+            sourceItem.querySelector('.remove-source').addEventListener('click', function () {
+                sourceItem.remove();
+                // 如果列表为空，显示提示文本
+                if (sourcesList.children.length === 0) {
+                    sourcesList.innerHTML = `
+                        <div class="text-center text-gray-500 py-6 text-sm empty-state">
+                            尚未添加资金来源，请点击上方按钮添加
+                        </div>
+                    `;
+                }
+                calculateAll();
+            });
+        }
+
+        // 更新租金范围UI
+        function updateRentRangeUI() {
+            let min = parseInt(rentMin.value);
+            let max = parseInt(rentMax.value);
+
+            if (min > max) {
+                [min, max] = [max, min];
+                rentMin.value = min;
+                rentMax.value = max;
+            }
+
+            rentRangeText.textContent = `${min} - ${max}`;
+
+            const rangeMin = parseInt(rentMin.min);
+            const rangeMax = parseInt(rentMin.max);
+            const percent1 = ((min - rangeMin) / (rangeMax - rangeMin)) * 100;
+            const percent2 = ((max - rangeMin) / (rangeMax - rangeMin)) * 100;
+
+            rangeProgress.style.left = `${percent1}%`;
+            rangeProgress.style.width = `${percent2 - percent1}%`;
+
+            calculateAll();
+        }
+
+        // 更新贷款利率文本
+        function updateInterestRateText() {
+            const rate = parseFloat(interestRate.value) / 10;
+            interestRateText.textContent = rate.toFixed(1);
+            calculateAll();
+        }
+
+        // 计算所有值
+        function calculateAll() {
+            calculateUnitPrice();
+            calculateRentRatio();
+            calculateLoanInfo();
+            calculateDownPayment();
+            calculateRepaymentSchedule();
+            updateSummaryInfo(); // 更新总结信息
+        }
+
+        // 计算单价
+        function calculateUnitPrice() {
+            const totalPrice = parseFloat(houseTotalPrice.value) || 0;
+            const area = parseFloat(houseArea.value) || 0;
+
+            if (totalPrice > 0 && area > 0) {
+                const price = (totalPrice * 10000) / area;
+                unitPrice.textContent = price.toFixed(2);
+            } else {
+                unitPrice.textContent = '请输入房屋总价和面积';
+            }
+        }
+
+        // 计算租售比
+        function calculateRentRatio() {
+            const totalPrice = parseFloat(houseTotalPrice.value) || 0;
+            const minRent = parseInt(rentMin.value) || 0;
+            const maxRent = parseInt(rentMax.value) || 0;
+
+            if (totalPrice > 0) {
+                const minRatio = (minRent * 12) / (totalPrice * 10000) * 100;
+                const maxRatio = (maxRent * 12) / (totalPrice * 10000) * 100;
+                rentRatio.textContent = `${minRatio.toFixed(2)}% - ${maxRatio.toFixed(2)}%`;
+            } else {
+                rentRatio.textContent = '请输入房屋总价计算';
+            }
+        }
+
+        // 计算贷款信息
+        function calculateLoanInfo() {
+            const amount = parseFloat(loanAmount.value) || 0;
+            const term = parseInt(loanTerm.value) || 0;
+            const rate = parseFloat(interestRate.value) / 10 / 100;
+            const months = term * 12;
+
+            let totalPay = 0;
+            let totalInt = 0;
+            let monthlyPay = 0;
+
+            if (amount > 0 && term > 0 && rate > 0) {
+                const loanType = document.querySelector('input[name="loanType"]:checked').value;
+
+                if (loanType === 'equal-principal-interest') {
+                    const monthlyRate = rate / 12;
+                    monthlyPay = amount * 10000 * monthlyRate * Math.pow(1 + monthlyRate, months) /
+                        (Math.pow(1 + monthlyRate, months) - 1);
+                    totalPay = monthlyPay * months;
+                } else {
+                    const principalPerMonth = (amount * 10000) / months;
+                    let totalPayment = 0;
+
+                    const firstMonthInterest = (amount * 10000) * (rate / 12);
+                    monthlyPay = principalPerMonth + firstMonthInterest;
+
+                    for (let i = 0; i < months; i++) {
+                        const remainingPrincipal = (amount * 10000) - (principalPerMonth * i);
+                        const interest = remainingPrincipal * (rate / 12);
+                        totalPayment += principalPerMonth + interest;
+                    }
+
+                    totalPay = totalPayment;
+                }
+
+                totalInt = totalPay - (amount * 10000);
+                const interestRatio = (totalInt / (amount * 10000)) * 100;
+
+                // 调整为两位小数显示
+                totalPayment.textContent = (totalPay / 10000).toFixed(2);
+                totalInterest.textContent = `${(totalInt / 10000).toFixed(2)} (${interestRatio.toFixed(2)}%)`;
+                monthlyPayment.textContent = Math.round(monthlyPay);
+                loanMonthlySummary.textContent = Math.round(monthlyPay);
+            } else {
+                // 调整为两位小数显示
+                totalPayment.textContent = '0.00';
+                totalInterest.textContent = '0.00 (0.00%)';
+                monthlyPayment.textContent = '0';
+                loanMonthlySummary.textContent = '0';
+            }
+
+            updateTotalMonthlyPayment();
+        }
+
+        // 计算首付金额
+        function calculateDownPayment() {
+            const housePrice = parseFloat(houseTotalPrice.value) || 0;
+            const loanAmt = parseFloat(loanAmount.value) || 0;
+            const downPayment = Math.max(0, housePrice - loanAmt);
+
+            let nonBorrowedSum = 0;
+            let borrowedSum = 0;
+
+            document.querySelectorAll('.source-item').forEach(item => {
+                const amount = parseFloat(item.querySelector('.source-amount').value) || 0;
+                if (item.dataset.type === 'nonBorrowed') {
+                    nonBorrowedSum += amount;
+                } else {
+                    borrowedSum += amount;
+                }
+            });
+
+            const totalSources = nonBorrowedSum + borrowedSum;
+            const difference = downPayment - totalSources;
+
+            downPaymentTotal.textContent = downPayment.toFixed(2);
+            paymentDifference.textContent = difference.toFixed(2);
+        }
+
+        // 计算还款计划
+        function calculateRepaymentSchedule() {
+            borrowedItems.innerHTML = '';
+
+            const borrowedItemsList = document.querySelectorAll('.source-item[data-type="borrowed"]');
+            let borrowedMonthlyTotal = 0;
+
+            if (borrowedItemsList.length === 0) {
+                borrowedItems.innerHTML = `
+                    <tr>
+                        <td colspan="5" class="px-2 py-4 text-center text-gray-500">
+                            请添加外借来源
+                        </td>
+                    </tr>
+                `;
+            } else {
+                borrowedItemsList.forEach((item, index) => {
+                    const typeSelect = item.querySelector('.source-type');
+                    const amountInput = item.querySelector('.source-amount');
+                    const monthlyInput = item.querySelector('.source-monthly');
+
+                    const typeText = typeSelect.options[typeSelect.selectedIndex].text;
+                    const amount = parseFloat(amountInput.value) || 0;
+                    const monthly = parseFloat(monthlyInput.value) || 0;
+
+                    // 累加月还款总额（取整数）
+                    borrowedMonthlyTotal += Math.round(monthly);
+
+                    // 计算还款月数（总金额/月还款，保留两位小数）
+                    let months = 0;
+                    if (monthly > 0) {
+                        months = (amount * 10000) / monthly;
+                    }
+
+                    // 计算年份（还款月数/12，保留两位小数）
+                    const years = months / 12;
+
+                    const row = document.createElement('tr');
+                    row.innerHTML = `
+                        <td class="px-2 py-3">外借 ${index + 1} (${typeText})</td>
+                        <td class="px-2 py-3 text-right">${Math.round(amount)}</td>
+                        <td class="px-2 py-3 text-right">${Math.round(monthly)}</td>
+                        <td class="px-2 py-3 text-right">${months > 0 ? months.toFixed(2) : '-'}</td>
+                        <td class="px-2 py-3 text-right">${years > 0 ? years.toFixed(2) : '-'}</td>
+                    `;
+
+                    borrowedItems.appendChild(row);
+                });
+            }
+
+            borrowedMonthlySummary.textContent = borrowedMonthlyTotal;
+            updateTotalMonthlyPayment();
+        }
+
+        // 更新总月还款
+        function updateTotalMonthlyPayment() {
+            const loanMonthly = parseInt(loanMonthlySummary.textContent) || 0;
+            const borrowedMonthly = parseInt(borrowedMonthlySummary.textContent) || 0;
+            const total = loanMonthly + borrowedMonthly;
+
+            totalMonthlySummary.textContent = total;
+        }
+
+        // 更新总结信息
+        function updateSummaryInfo() {
+            // 房屋总价
+            const housePrice = parseFloat(houseTotalPrice.value) || 0;
+            summaryHousePrice.textContent = `${housePrice.toFixed(2)}万元`;
+            
+            // 面积
+            const area = parseFloat(houseArea.value) || 0;
+            summaryHouseArea.textContent = `${area.toFixed(2)} m²`;
+            
+            // 单价
+            const unitPriceVal = parseFloat(unitPrice.textContent) || 0;
+            if (unitPriceVal > 0) {
+                summaryUnitPrice.textContent = `${unitPriceVal.toFixed(2)}元/m²`;
+            } else {
+                summaryUnitPrice.textContent = '0元/m²';
+            }
+            
+            // 年租金收益
+            const minRent = parseInt(rentMin.value) || 0;
+            const maxRent = parseInt(rentMax.value) || 0;
+            summaryAnnualRent.textContent = `${minRent * 12} - ${maxRent * 12}元`;
+            
+            // 租售比
+            summaryRentRatio.textContent = rentRatio.textContent || '0%';
+            
+            // 贷款总额
+            const loanAmt = parseFloat(loanAmount.value) || 0;
+            summaryLoanAmount.textContent = `${loanAmt.toFixed(2)}万元`;
+            
+            // 首付总额
+            summaryDownPayment.textContent = downPaymentTotal.textContent || '0.00万元';
+            
+            // 贷款年限
+            const term = parseInt(loanTerm.value) || 0;
+            summaryLoanTerm.textContent = `${term}年`;
+            
+            // 贷款利息总额
+            const totalInterestText = totalInterest.textContent || '0.00 (0.00%)';
+            const interestPart = totalInterestText.split(' ')[0];
+            summaryTotalInterest.textContent = `${interestPart}万元`;
+        }
+
+        // 重置所有值
+        function resetAll() {
+            houseTotalPrice.value = '';
+            houseArea.value = '';
+
+            rentMin.value = 1500;
+            rentMax.value = 2000;
+            updateRentRangeUI();
+
+            loanAmount.value = '';
+            document.querySelector('input[name="loanType"][value="equal-principal-interest"]').checked = true;
+            loanTerm.value = 20;
+            interestRate.value = 26;
+            updateInterestRateText();
+
+            sourcesList.innerHTML = `
+                <div class="text-center text-gray-500 py-6 text-sm empty-state">
+                    尚未添加资金来源，请点击上方按钮添加
+                </div>
+            `;
+
+            calculateAll();
+            window.scrollTo(0, 0);
+            alert('已重置所有数据');
+        }
+
+        // 页面加载完成后初始化
+        document.addEventListener('DOMContentLoaded', init);
+    </script>
+</body>
+
+</html>
+    
